@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Currency Converter with Chart</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #0f172a;
+  color: white;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+}
+
+.converter {
+  background: #1e293b;
+  padding: 20px;
+  border-radius: 12px;
+  width: 350px;
+  text-align: center;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+}
+
+input, select, button {
+  width: 100%;
+  padding: 10px;
+  margin: 8px 0;
+  border-radius: 6px;
+  border: none;
+}
+
+button {
+  background: #22c55e;
+  color: white;
+  cursor: pointer;
+}
+
+#swap {
+  background: #3b82f6;
+}
+
+button:hover {
+  opacity: 0.9;
+}
+
+#result {
+  margin-top: 10px;
+  font-weight: bold;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="converter">
+  <h2>💱 Currency Converter</h2>
+
+  <input type="number" id="amount" placeholder="Enter amount" />
+
+  <select id="fromCurrency"></select>
+  <button id="swap" onclick="swapCurrencies()">🔄 Swap</button>
+  <select id="toCurrency"></select>
+
+  <button onclick="convertCurrency()">Convert</button>
+
+  <div id="result"></div>
+  <canvas id="rateChart"></canvas>
+</div>
+
+<script>
+const fromCurrency = document.getElementById('fromCurrency');
+const toCurrency = document.getElementById('toCurrency');
+let chart;
+
+// 🌍 Load currency list
+async function loadCurrencies() {
+  const res = await fetch('https://open.er-api.com/v6/latest/USD');
+  const data = await res.json();
+
+  const currencies = Object.keys(data.rates);
+
+  currencies.forEach(cur => {
+    let opt1 = document.createElement('option');
+    opt1.value = cur;
+    opt1.text = cur;
+    fromCurrency.add(opt1);
+
+    let opt2 = document.createElement('option');
+    opt2.value = cur;
+    opt2.text = cur;
+    toCurrency.add(opt2);
+  });
+
+  fromCurrency.value = "USD";
+  toCurrency.value = "INR";
+}
+
+// 🔄 Swap
+function swapCurrencies() {
+  let temp = fromCurrency.value;
+  fromCurrency.value = toCurrency.value;
+  toCurrency.value = temp;
+}
+
+// 💰 Convert
+async function convertCurrency() {
+  const amount = document.getElementById('amount').value;
+  if (!amount) return alert("Enter amount");
+
+  const res = await fetch(`https://open.er-api.com/v6/latest/${fromCurrency.value}`);
+  const data = await res.json();
+
+  const rate = data.rates[toCurrency.value];
+  const result = amount * rate;
+
+  document.getElementById('result').innerText =
+    `${amount} ${fromCurrency.value} = ${result.toFixed(2)} ${toCurrency.value}`;
+
+  loadChart(fromCurrency.value, toCurrency.value);
+}
+
+// 📊 Chart (last 7 days simulated)
+async function loadChart(base, target) {
+  let labels = [];
+  let values = [];
+
+  for (let i = 6; i >= 0; i--) {
+    const res = await fetch(`https://open.er-api.com/v6/latest/${base}`);
+    const data = await res.json();
+
+    labels.push(`Day ${7-i}`);
+    values.push(data.rates[target]);
+  }
+
+  if (chart) chart.destroy();
+
+  chart = new Chart(document.getElementById('rateChart'), {
+    type: 'line',
+    data: {
+      labels: labels,
+      datasets: [{
+        label: `${base} → ${target}`,
+        data: values,
+        borderColor: '#38bdf8',
+        backgroundColor: 'rgba(56,189,248,0.2)',
+        fill: true,
+        tension: 0.3
+      }]
+    },
+    options: {
+      responsive: true,
+      scales: {
+        y: { beginAtZero: false }
+      }
+    }
+  });
+}
+
+// 🚀 Init
+loadCurrencies();
+
+</script>
+
+</body>
+</html>
